@@ -1,1 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NudiCare — ASHA Voice Field Assistant</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div>
+        <h1>NudiCare</h1>
+        <p class="subtitle">Kannada Voice Visit Log &amp; Follow-Up Assistant (No Diagnosis)</p>
+      </div>
+      <span id="status-badge" class="badge badge-ready">Ready</span>
+    </header>
 
+    <nav class="nav-tabs" aria-label="Primary Screens">
+      <button type="button" class="nav-btn active" data-screen="home">Home</button>
+      <button type="button" class="nav-btn" data-screen="card">Visit Card</button>
+      <button type="button" class="nav-btn" data-screen="reminders">Reminders (<span id="rem-count">0</span>)</button>
+      <button type="button" class="nav-btn" data-screen="drafts">Drafts (<span id="draft-count">0</span>)</button>
+    </nav>
+
+    <div id="live-state-banner" class="state-banner">
+      State: <strong id="pipeline-state">Idle</strong> — <span id="pipeline-detail">Tap Speak Log to record a visit in Kannada.</span>
+    </div>
+
+    <!-- HOME SCREEN -->
+    <section id="screen-home" class="screen active">
+      <div class="voice-hero">
+        <button id="speak-log-btn" type="button" class="btn-speak">
+          <span class="mic-icon" aria-hidden="true">🎙️</span>
+          <span>Speak Log (Kannada)</span>
+        </button>
+
+        <div class="voice-controls-row">
+          <button id="stop-listen-btn" type="button" class="btn-secondary" disabled>Stop Listening</button>
+          <button id="sim-fail-btn" type="button" class="btn-warn-outline">Simulate Speech Fail</button>
+        </div>
+
+        <div class="fallback-box">
+          <label for="manual-speech-input">Or test with sample / typed Kannada or mixed speech:</label>
+          <textarea
+            id="manual-speech-input"
+            rows="2"
+            placeholder="Example: Savita avrige 7 tingalu pregnancy, kaali alli swelling ide, last check-up miss aagide."
+          ></textarea>
+          <div class="preset-row">
+            <button type="button" class="chip-btn" data-sample="Savita avrige 7 tingalu pregnancy, kaali alli swelling ide, last check-up miss aagide.">Sample: Antenatal + Swelling</button>
+            <button type="button" class="chip-btn" data-sample="Raju baby weight 2.4 kg, immunization vaccine due ide.">Sample: Newborn + Vaccine</button>
+            <button id="process-text-btn" type="button" class="btn-primary">Extract Visit Card</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-panel">
+        <div class="panel-header">
+          <h2>Today's Follow-Ups</h2>
+          <button id="home-read-rem-btn" type="button" class="btn-ghost">Read Aloud</button>
+        </div>
+        <ul id="home-reminders-list" class="item-list"></ul>
+      </div>
+
+      <div class="card-panel">
+        <div class="panel-header">
+          <h2>Today's Saved Logs</h2>
+          <span id="logs-count-label" class="muted">0 saved</span>
+        </div>
+        <ul id="home-logs-list" class="item-list"></ul>
+      </div>
+    </section>
+
+    <!-- VISIT LOG CARD SCREEN -->
+    <section id="screen-card" class="screen">
+      <div class="card-panel">
+        <div class="panel-header">
+          <h2>Structured Visit Log Card</h2>
+          <span id="card-status-pill" class="pill">Confirm to Save</span>
+        </div>
+
+        <p class="helper-note">
+          NudiCare structures field observations and reminders only—it does not diagnose medical conditions.
+        </p>
+
+        <div id="readback-box" class="readback-box">
+          <strong>Kannada Read-Back &amp; Prompt:</strong>
+          <p id="readback-text">No active visit log yet. Speak or extract a log from Home.</p>
+          <div class="voice-confirm-row">
+            <button id="listen-confirm-btn" type="button" class="btn-secondary">Speak Houdu / Illa / Edit</button>
+            <input id="reply-input" type="text" placeholder="Type houdu, illa, yes, no, or edit field..." />
+            <button id="apply-reply-btn" type="button" class="btn-primary">Apply Reply</button>
+          </div>
+        </div>
+
+        <form id="visit-card-form" class="form-grid" onsubmit="return false;">
+          <div id="field-wrap-person_name" class="field-group">
+            <label for="field-person_name">Person Name (<code>person_name</code>)</label>
+            <input id="field-person_name" type="text" />
+          </div>
+
+          <div id="field-wrap-visit_category" class="field-group">
+            <label for="field-visit_category">Visit Category (<code>visit_category</code>)</label>
+            <select id="field-visit_category">
+              <option value="antenatal">antenatal</option>
+              <option value="newborn">newborn</option>
+              <option value="immunization">immunization</option>
+              <option value="general_followup">general_followup</option>
+            </select>
+          </div>
+
+          <div id="field-wrap-observations" class="field-group">
+            <label for="field-observations">Observations (comma-separated, preserves English terms)</label>
+            <input id="field-observations" type="text" />
+          </div>
+
+          <div id="field-wrap-reminder_date" class="field-group">
+            <label for="field-reminder_date">Reminder Date (ISO, default tomorrow)</label>
+            <input id="field-reminder_date" type="date" />
+          </div>
+
+          <div id="field-wrap-missed_followup" class="field-group checkbox-row">
+            <input id="field-missed_followup" type="checkbox" />
+            <label for="field-missed_followup">Missed Follow-Up (<code>missed_followup</code>)</label>
+          </div>
+
+          <div class="field-group checkbox-row">
+            <input id="field-set-reminder" type="checkbox" checked />
+            <label for="field-set-reminder">Set follow-up reminder on save (<code>houdu/yes</code>)</label>
+          </div>
+        </form>
+
+        <div class="action-bar">
+          <button id="confirm-save-btn" type="button" class="btn-success">Confirm &amp; Save Log</button>
+          <button id="read-card-again-btn" type="button" class="btn-secondary">Read Back in Kannada</button>
+          <button id="discard-card-btn" type="button" class="btn-ghost">Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- REMINDERS SCREEN -->
+    <section id="screen-reminders" class="screen">
+      <div class="card-panel">
+        <div class="panel-header">
+          <h2>Follow-Up Reminders</h2>
+          <div class="inline-actions">
+            <button id="read-all-reminders-btn" type="button" class="btn-secondary">Read Due Aloud</button>
+            <button id="voice-rem-cmd-btn" type="button" class="btn-primary">Voice: Done / Snooze</button>
+          </div>
+        </div>
+        <p class="helper-note">
+          Say or tap <strong>Done</strong> or <strong>Snooze tomorrow</strong> for due or missed follow-ups.
+        </p>
+        <ul id="reminders-list" class="item-list"></ul>
+      </div>
+    </section>
+
+    <!-- DRAFTS SCREEN -->
+    <section id="screen-drafts" class="screen">
+      <div class="card-panel">
+        <div class="panel-header">
+          <h2>Drafts — Review Later</h2>
+          <button id="clear-drafts-btn" type="button" class="btn-ghost">Clear All</button>
+        </div>
+        <p class="helper-note">
+          Unconfirmed entries and raw speech saved after two consecutive recognition failures appear here for later review.
+        </p>
+        <ul id="drafts-list" class="item-list"></ul>
+      </div>
+    </section>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
